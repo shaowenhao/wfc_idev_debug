@@ -1,0 +1,33 @@
+ Docker and system monitoring (ID: 893): 用于监控 Docker 容器和主机的指标。
+ 
+ https://grafana.com/grafana/dashboards/19908-docker-container-monitoring-with-prometheus-and-cadvisor/
+ 
+ (host)root@ievd-70770098:~/install_scripts/monitoring# ps -ef| grep spidr
+root      993364  993345  0 Jul25 ?        00:00:00 sh ./packages/spidr/scripts/run_once_onstart.sh
+root      993483  993364  0 Jul25 ?        00:00:00 node /usr/local/bin/bytenode ./packages/spidr/dist/main.jsc
+root      993689  993483  0 Jul25 ?        00:00:01 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js ./packages/spidr/dist/main.jsc
+root      995415  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995423  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995432  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995450  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995474  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995722  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995745  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995849  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995873  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995897  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root     2564741 1000489  0 02:51 ?        00:00:00 grep spidr
+(host)root@ievd-70770098:~/install_scripts/monitoring#
+(host)root@ievd-70770098:~/install_scripts/monitoring#
+(host)root@ievd-70770098:~/install_scripts/monitoring#
+(host)root@ievd-70770098:~/install_scripts/monitoring#
+(host)root@ievd-70770098:~/install_scripts/monitoring# ps -ef| grep site-scope
+root      994948  994892  0 Jul25 ?        00:00:00 sh -c cd packages/site-scope/server && bytenode dist/main.jsc
+root     2598917  995401  5 03:08 ?        00:00:00 python3 -u /usr/src/app/packages/site-scope/server/functionblocks/System.Delay/main.py {"duration":"1","_system":"{\"redis\":{\"host\":\"127.0.0.1\",\"port\":6379},\"mainWorkflowInstanceId\":\"serverflow-01234567\",\"workflowInstanceId\":\"serverflow-01234567\",\"workflowId\":\"serverflow-01234567\"}","_inputList":"[\"duration\"]","_outputList":"[]"}
+root     2598919 1000489  0 03:08 ?        00:00:00 grep site-scope
+
+
+https://grafana.com/grafana/dashboards/4202-named-processes-by-interval-processes-host/
+
+
+https://grafana.com/grafana/dashboards/11600-docker-container/

@@ -1,0 +1,242 @@
+ 好的，我们来详细分析一下如何将您现有的单机监控方案调整为多机 Server/Agent 模式。
+
+  根据您的需求，192.168.213.131 作为 Server，将运行 Prometheus 和 Grafana。其他机器（如 192.168.213.129, 192.168.213.130）作为 Agent，只负责采集数据。
+
+  为此，我们需要将原来的 docker-compose.yml 文件拆分成两个文件：
+   1. docker-compose.server.yml: 用于在 Server (192.168.213.131) 上部署 Prometheus 和 Grafana。
+   2. docker-compose.agent.yml: 用于在所有需要被监控的机器（Agent）上部署数据采集器。
+
+  同时，最关键的是需要修改 Prometheus 的配置文件 prometheus.yml，让它去指定的 Agent 机器上拉取（scrape）数据。
+
+  下面是详细的更新内容和原因：
+
+  1. Server 端 (192.168.213.131)
+
+  您需要在 192.168.213.131 机器上创建一个 docker-compose.server.yml 文件，内容如下：
+
+    1 # docker-compose.server.yml
+    2 version: '3.7'
+    3
+    4 networks:
+    5   monitoring-net:
+    6     driver: bridge
+    7
+    8 volumes:
+    9   prometheus_data:
+   10   grafana_data:
+   11
+   12 services:
+   13   prometheus:
+   14     image: prom/prometheus:v2.45.0
+   15     container_name: prometheus
+   16     restart: unless-stopped
+   17     networks:
+   18       - monitoring-net
+   19     ports:
+   20       - "9090:9090"
+   21     volumes:
+   22       - ./prometheus:/etc/prometheus/  # 关键：prometheus.yml 配置文件在此目录
+   23       - prometheus_data:/prometheus
+   24     command:
+   25       - '--config.file=/etc/prometheus/prometheus.yml'
+   26       - '--storage.tsdb.path=/prometheus'
+   27       - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+   28       - '--web.console.templates=/usr/share/prometheus/consoles'
+   29       - '--web.enable-lifecycle'
+   30       - '--storage.tsdb.retention.time=7d'
+   31     logging:
+   32       driver: "json-file"
+   33       options:
+   34         max-size: "20m"
+   35         max-file: "3"
+   36
+   37   grafana:
+   38     image: grafana/grafana:9.5.2
+   39     container_name: grafana
+   40     restart: unless-stopped
+   41     networks:
+   42       - monitoring-net
+   43     ports:
+   44       - "3000:3000"
+   45     volumes:
+   46       - grafana_data:/var/lib/grafana
+   47     logging:
+   48       driver: "json-file"
+   49       options:
+   50         max-size: "10m"
+   51         max-file: "3"
+
+  更新内容和原因 (Server):
+
+   1. 移除数据采集服务:
+       * 移除了 `cadvisor`, `process-exporter`, `node_exporter` 三个服务。
+       * 原因: Server 的核心职责是数据存储（Prometheus）和可视化（Grafana）。数据采集器（Exporters）应该部署在需要被监控的机器上（即 Agents）。
+
+   2. 保留核心服务:
+       * 保留了 `prometheus` 和 `grafana` 服务。
+       * 原因: 这是监控系统的核心大脑，负责数据的聚合和展示。
+
+   3. 网络和卷 (Volume) 保持不变:
+       * monitoring-net 网络被保留，以确保 Prometheus 和 Grafana 可以方便地相互通信。
+       * prometheus_data 和 grafana_data 卷被保留，以确保持久化存储监控数据和 Grafana 的配置。
+
+  ---
+
+  2. Agent 端 (192.168.213.129, 192.168.213.130, etc.)
+
+  您需要在所有 Agent 机器（包括您想监控的 Server 192.168.213.131 自身）上创建一个 docker-compose.agent.yml 文件，内容如下：
+
+    1 # docker-compose.agent.yml
+    2 version: '3.7'
+    3
+    4 services:
+    5   cadvisor:
+    6     image: gcr.io/cadvisor/cadvisor:v0.47.2
+    7     container_name: cadvisor
+    8     restart: unless-stopped
+    9     privileged: true
+   10     ports:
+   11       - "8080:8080"
+   12     volumes:
+   13       - /:/rootfs:ro
+   14       - /var/run/docker.sock:/var/run/docker.sock:ro
+   15       - /sys:/sys:ro
+   16       - /var/lib/docker/:/var/lib/docker:ro
+   17     devices:
+   18       - /dev/kmsg
+   19     logging:
+   20       driver: "json-file"
+   21       options:
+   22         max-size: "10m"
+   23         max-file: "3"
+   24
+   25   process-exporter:
+   26     image: ncabatoff/process-exporter:0.7.10
+   27     container_name: process-exporter
+   28     restart: unless-stopped
+   29     pid: "host"
+   30     ports:
+   31       - "9256:9256" # 新增：暴露 process-exporter 的端口
+   32     volumes:
+   33       - ./process-exporter-config.yml:/etc/process-exporter/config.yml
+   34       - /proc:/host/proc:ro
+   35     command:
+   36       - '-config.path'
+   37       - '/etc/process-exporter/config.yml'
+   38       - '-procfs'
+   39       - '/host/proc'
+   40     logging:
+   41       driver: "json-file"
+   42       options:
+   43         max-size: "5m"
+   44         max-file: "2"
+   45
+   46   node_exporter:
+   47     image: prom/node-exporter:v1.6.1
+   48     container_name: node_exporter
+   49     restart: unless-stopped
+   50     pid: "host"
+   51     ports:
+   52       - "9100:9100"
+   53     volumes:
+   54       - /proc:/host/proc:ro
+   55       - /sys:/host/sys:ro
+   56       - /:/rootfs:ro
+   57       - ./textfile_collector:/var/lib/node_exporter/textfile_collector
+   58     command:
+   59       - '--path.procfs=/host/proc'
+   60       - '--path.sysfs=/host/sys'
+   61       - '--path.rootfs=/rootfs'
+   62       - '--collector.filesystem.ignored-mount-points=^/(sys|proc|dev|host|etc)($|/)'
+   63       - '--collector.textfile.directory=/var/lib/node_exporter/textfile_collector'
+   64     logging:
+   65       driver: "json-file"
+   66       options:
+   67         max-size: "5m"
+   68         max-file: "2"
+
+  更新内容和原因 (Agent):
+
+   1. 移除核心服务:
+       * 移除了 `prometheus` 和 `grafana` 服务。
+       * 原因: Agent 机器只负责提供数据，不需要存储和展示。
+
+   2. 移除顶层 `networks` 和 `volumes` 定义:
+       * 原因: 这些 Agent 上的服务是独立的，它们之间不需要通过自定义的 bridge 网络进行通信。它们只需要将端口暴露给主机，以便远端的 Prometheus Server 可以访问。
+
+   3. 为 `process-exporter` 新增端口映射:
+       * 在 `process-exporter` 服务中增加了 `ports: - "9256:9256"`。
+       * 原因: 在原始配置中，process-exporter 没有暴露端口，它依赖于和 Prometheus 在同一个 Docker 网络中被自动发现。在新的架构中，Prometheus 在远端，必须通过 IP
+         和端口来访问它。process-exporter 的默认端口是 9256。
+
+  ---
+
+  3. Prometheus 配置文件 (prometheus.yml) 更新
+
+  这是最关键的一步。您需要修改 Server (192.168.213.131) 上的 prometheus.yml 文件，告诉 Prometheus 去哪里找这些 Agent。
+
+  假设您的 prometheus.yml 存放在 Server 机器的 ./prometheus/ 目录下。
+
+    1 # ./prometheus/prometheus.yml on server 192.168.213.131
+    2 global:
+    3   scrape_interval: 15s
+    4
+    5 scrape_configs:
+    6   # Job for the Prometheus server itself
+    7   - job_name: 'prometheus'
+    8     static_configs:
+    9       - targets: ['localhost:9090']
+   10
+   11   # Job for Node Exporters on all machines
+   12   - job_name: 'node'
+   13     static_configs:
+   14       - targets:
+   15           - '192.168.213.129:9100'
+   16           - '192.168.213.130:9100'
+   17           - '192.168.213.131:9100' # 监控 server 自己
+   18
+   19   # Job for cAdvisors on all machines
+   20   - job_name: 'cadvisor'
+   21     static_configs:
+   22       - targets:
+   23           - '192.168.213.129:8080'
+   24           - '192.168.213.130:8080'
+   25           - '192.168.213.131:8080' # 监控 server 自己
+   26
+   27   # Job for Process Exporters on all machines
+   28   - job_name: 'process'
+   29     static_configs:
+   30       - targets:
+   31           - '192.168.213.129:9256'
+   32           - '192.168.213.130:9256'
+   33           - '192.168.213.131:9256' # 监控 server 自己
+
+  更新内容和原因 (Prometheus Config):
+
+   1. 使用静态 IP 地址:
+       * 将 `targets` 从 `localhost` 或服务名改为了具体的 `IP:Port` 格式。
+       * 原因: Prometheus 现在需要跨网络从远程机器拉取数据，因此必须明确指定每个 Agent 的地址和端口。
+
+   2. 为不同类型的 Exporter 创建独立的 Job:
+       * 创建了 node, cadvisor, process 等不同的 job_name。
+       * 原因: 这样在 Prometheus UI 和 Grafana 查询中可以方便地通过 job 标签来筛选和识别不同来源的指标，使管理更加清晰。
+
+   3. 监控 Server 自身:
+       * 在每个 job 的 targets 列表中，都包含了 `192.168.213.131` 的地址。
+       * 原因: Server 机器本身也需要被监控。因此，您也需要在 192.168.213.131 上运行 docker-compose.agent.yml，以便采集它自己的系统、容器和进程指标。
+
+  总结部署步骤：
+
+   1. 在 Server (`192.168.213.131`) 上:
+       * 创建 docker-compose.server.yml。
+       * 创建 docker-compose.agent.yml。
+       * 创建 ./prometheus/prometheus.yml 并填入上述配置。
+       * 运行 docker-compose -f docker-compose.server.yml up -d。
+       * 运行 docker-compose -f docker-compose.agent.yml up -d。
+
+   2. 在每个 Agent (如 `192.168.213.129`, `192.168.213.130`) 上:
+       * 创建 docker-compose.agent.yml。
+       * 确保 process-exporter-config.yml 和 textfile_collector 目录（如果需要）也存在于相应位置。
+       * 运行 docker-compose -f docker-compose.agent.yml up -d。
+
+  完成以上步骤后，您的 Prometheus 就会开始从所有配置的 Agent 上拉取数据，您可以在 Grafana 中配置数据源并创建仪表盘来展示这些多机汇总的监控数据了。

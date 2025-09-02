@@ -1,0 +1,18 @@
+process_names:
+  - name: "{{.Comm}}-spidr-starter"
+    comm:
+      - "sh"
+    cmdline:
+      - "run_once_onstart.sh"
+
+  - name: "{{.ExeBase}}-spidr-main"
+    comm:
+      - "node"
+    cmdline:
+      - "bytenode ./packages/spidr/dist/main.jsc"
+
+  - name: "{{.ExeBase}}-spidr-orchestrator"
+    comm:
+      - "node"
+    cmdline:
+      - "orchestrator-process/index"

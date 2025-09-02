@@ -1,0 +1,152 @@
+(host)root@ievd-70770098:/proc/3295815/task# ps -ef|grep spidr
+root      715595  993689  0 04:48 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      741461  993689  0 05:05 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      741964  993689  0 05:05 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      742502  993689  0 05:06 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      768790  993689  0 05:23 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      919452  993689  0 07:00 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      919716  715595  0 07:01 ?        00:00:00 python3 -u /usr/src/app/packages/spidr/build/workflow-instances/teamsix@siemens.com.cmc627ayg0026xxpfclexdgvr.workflow1/functionblocks/System.Idle/main.py {"duration":"50","_system":"{\"redis\":{\"host\":\"redis\",\"port\":6379},\"projectInstanceId\":\"teamsix@siemens.com.cmc627ayg0026xxpfclexdgvr\",\"mainWorkflowInstanceId\":\"teamsix@siemens.com.cmc627ayg0026xxpfclexdgvr.workflow1\",\"workflowInstanceId\":\"teamsix@siemens.com.cmc627ayg0026xxpfclexdgvr.workflow1\",\"workflowId\":\"workflow1\"}","_inputList":"[\"duration\"]","_outputList":"[\"status\"]"}
+
+----------------------------------------
+ > (host)root@ievd-70770098:/proc/955503/task/955503# ls                                                                                                                                  │
+│    arch_status  cgroup      cmdline             cpuset   exe     gid_map            ksm_stat  maps       mounts  numa_maps  oom_score_adj  personality  sched      setgroups     stack    │
+│    status   wchan                                                                                                                                                                         │
+│    attr         children    comm                cwd      fd      io                 limits    mem        net     oom_adj    pagemap        projid_map   schedstat  smaps         stat     │
+│    syscall                                                                                                                                                                                │
+│    auxv         clear_refs  cpu_resctrl_groups  environ  fdinfo  ksm_merging_pages  loginuid  mountinfo  ns      oom_score  patch_state    root         sessionid  smaps_rollup  statm    │
+│    uid_map                                                                                                                                                                                │
+│    955503 task目录下只有它自己说明没有其他子线程，那设计脚本的时候也要有多个子线程或者只有自己主线程的情况，这个ls得到的结果就是用来计算指标的吗？                                        │
+│    请你先帮我设计一版脚本考虑到各个细节我需要cpu,memory,read/write的指标要怎么设计shell脚本，让它易于维护灵活稳定性高。@docker-compose.yml @process-exporter-config.yml @prometheus.yml   │
+│    考虑当下的脚本需要做什么修改，请一步步的详细分析，得到确认后再往下。     
+--------------------------------------------------------
+
+
+好的，非常棒！我们现在已经澄清了所有关键的技术前提，可以开始着手设计一个健壮的解决方案了。
+
+  您分析得完全正确！
+   * 如果 ls /proc/<PID>/task/ 只返回一个与PID同名的目录，说明该进程在那个瞬间是 单线程 的。
+   * 如果返回多个目录，说明是 多线程 的。
+   * 我们的脚本设计 必须 能优雅地处理这两种情况。
+
+  ls 的结果本身不是用来计算指标的，它只是给我们提供了一个 需要遍历的线程ID（TID）列表。真正的指标数据，我们需要从每个 task/<TID>/ 目录下的 stat, status, io 等文件中去读取和解析。
+
+  遵照您的要求，我们一步步来。首先，我将为您详细分析和设计这个监控脚本，以及它如何与您现有的 docker-compose.yml 和 prometheus.yml 集成。在您确认此方案之前，我不会执行任何修改。
+
+  ---
+
+  方案总览
+
+   1. 设计采集脚本 (`get_thread_stats.sh`):
+       * 目标: 监控一个或多个特定主进程（例如 spidr 的 node 进程）下的所有线程。
+       * 功能: 采集每个线程的 CPU、内存（共享）、I/O 指标。
+       * 特点: 灵活（通过进程名定位，无需写死PID）、稳定（处理进程消失等异常）、易维护（代码结构清晰、有注释）。
+       * 输出: 生成 Prometheus 格式的指标文件。
+
+   2. 修改 `docker-compose.yml`:
+       * 目的: 添加 node_exporter 服务。
+       * 关键配置: 将宿主机的 /proc 等目录挂载给它，并为 Textfile Collector 功能指定一个目录，用于接收我们脚本生成的指标文件。
+
+   3. 修改 `prometheus.yml`:
+       * 目的: 让 Prometheus 开始从新添加的 node_exporter 上抓取指标。
+
+   4. 部署和自动化:
+       * 目的: 将脚本放到 Debian 主机上，并设置一个定时任务（cron job）来定期执行它，实现持续监控。
+
+  ---
+
+  第一步：分析和设计采集脚本 (`get_thread_stats.sh`)
+
+  这是整个方案的核心。
+
+  1. 如何定位目标进程？
+
+  硬编码PID是不可靠的，因为进程重启后PID会变。从您的 process-exporter-config.yml 看，您关心的是 cmdline 包含 /spidr/dist/orchestrator-process/index 的 node 进程。
+  因此，脚本将使用 pgrep -f "/spidr/dist/orchestrator-process/index" 命令来动态查找主进程的PID。这非常灵活。脚本也会处理找到多个符合条件的PID的情况。
+
+  2. 采集哪些指标？如何采集？
+
+  您需要 CPU、Memory、Read/Write。
+
+   * CPU 使用率 (CPU Usage)
+       * 来源: /proc/<PID>/task/<TID>/stat 文件。
+       * 字段: 第14个字段 (utime - 用户态时间) 和第15个字段 (stime - 内核态时间)。
+       * 单位: Jiffies (内核时钟滴答数)。我们需要读取它，并通过 getconf CLK_TCK 获取每秒的滴答数，然后把它换算成秒。
+       * Prometheus指标: thread_cpu_seconds_total。这是一个 Counter (计数器)，它会一直增长。在 Grafana 中，我们将使用 rate(thread_cpu_seconds_total[1m])
+         来计算1分钟内的平均CPU使用率，非常标准。
+
+   * 内存使用 (Memory Usage)
+       * 重要前提: 如我们之前讨论的，线程共享父进程的内存空间。我们无法获取单个线程独占的内存，但可以获取整个进程的内存使用情况，并将其作为标签附加到每个线程指标上。这同样很有用。
+       * 来源: /proc/<PID>/status 文件。
+       * 字段: VmRSS (Resident Set Size)，这是进程当前在物理内存中占用的空间，是衡量内存最常用的指标之一。
+       * Prometheus指标: thread_process_memory_bytes。这是一个 Gauge (仪表盘)，表示瞬时值。
+
+   * 磁盘I/O (Read/Write)
+       * 来源: /proc/<PID>/task/<TID>/io 文件 (需要root权限才能读取)。
+       * 字段: read_bytes 和 write_bytes。
+       * Prometheus指标: thread_read_bytes_total 和 thread_write_bytes_total。这两个也是 Counter，需要用 rate() 来计算I/O速率。
+
+  3. 如何保证脚本稳定？
+
+   * 进程不存在: 如果 pgrep 找不到任何进程，脚本会输出一条提示信息然后正常退出，不会生成空的指标文件。
+   * 进程在采集中途退出: 脚本在遍历每个PID和TID时，都会先检查对应的 /proc 目录是否存在 (if [ -d "/proc/$PID/task/$TID" ])，如果不存在就跳过，避免因进程突然消失而报错。
+   * 原子性写入: 脚本会先把所有指标内容生成到一个临时文件中，最后再用 mv 命令把它重命名为最终的 .prom 文件。这是一个原子操作，可以防止 node_exporter 读到一个不完整的、正在写入的文件。
+
+  ---
+
+  第二步：与现有环境的集成方案
+
+  1. `docker-compose.yml` 的修改
+
+  我将建议在 services 下添加以下 node_exporter 的定义。
+
+    1 # ... (其他服务如 prometheus, grafana 等保持不变)
+    2
+    3   process-exporter:
+    4     # ... (process-exporter 的定义保持不变)
+    5
+    6   node_exporter:
+    7     image: prom/node-exporter:v1.6.1
+    8     container_name: node_exporter
+    9     restart: unless-stopped
+   10     networks:
+   11       - monitoring-net
+   12     pid: "host"
+   13     volumes:
+   14       - /proc:/host/proc:ro
+   15       - /sys:/host/sys:ro
+   16       - /:/rootfs:ro
+   17       - ./textfile_collector:/var/lib/node_exporter/textfile_collector
+   18     command:
+   19       - '--path.procfs=/host/proc'
+   20       - '--path.sysfs=/host/sys'
+   21       - '--path.rootfs=/rootfs'
+   22       - '--collector.filesystem.ignored-mount-points=^/(sys|proc|dev|host|etc)($$|/)'
+   23       - '--collector.textfile.directory=/var/lib/node_exporter/textfile_collector'
+   24     logging:
+   25       driver: "json-file"
+   26       options:
+   27         max-size: "5m"
+   28         max-file: "2"
+   * 关键点: volumes 下的 ./textfile_collector:/var/lib/node_exporter/textfile_collector。它会在您当前的工作目录下创建一个 textfile_collector 文件夹，并把它挂载到 node_exporter
+     容器内部。我们的脚本就会把 .prom 文件写到这个宿主机的 textfile_collector 目录里。
+
+  2. `prometheus.yml` 的修改
+
+  我将建议在 scrape_configs 下添加一个新 job。
+
+   1 # ... (global 和其他 job 保持不变)
+   2
+   3   - job_name: 'process-exporter'
+   4     static_configs:
+   5       - targets: ['process-exporter:9256']
+   6
+   7   - job_name: 'node_exporter'
+   8     static_configs:
+   9       - targets: ['node_exporter:9100']
+   * 关键点: 这个配置告诉 Prometheus 去 node_exporter 容器的 9100 端口抓取指标。node_exporter 会自动把我们脚本生成的线程指标包含在内。
+
+  ---
+
+  总结与确认
+
+  以上就是结合您现有环境的、完整的、分步走的方案设计。它将为您提供所需线程的 CPU、内存、I/O 指标，同时保证了灵活性和稳定性。

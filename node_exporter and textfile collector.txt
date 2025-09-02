@@ -1,0 +1,94 @@
+ 您好！您提了一个非常好的问题，这确实是 process-exporter 的一个典型局限场景。
+
+  您分析得没错，process-exporter 主要用于监控整个进程（Process）级别的指标，例如进程的CPU、内存、文件描述符总数等。它不会深入到进程内部去区分和暴露每个线程（Thread）的资源使用情况。
+
+  要在 Prometheus + Grafana 的技术栈下实现对特定进程内各个线程的监控，您需要一个能够深入到线程级别并导出指标的方案。在Linux（如Debian）上，所有线程信息都存在于 /proc
+  文件系统中，我们可以利用这一点。
+
+  最灵活、最通用的方法是结合 node_exporter 的 textfile collector 功能，通过一个自定义脚本来采集线程指标。
+
+  这是我的建议方案：
+
+  方案概述
+
+   1. 部署 `node_exporter`: 您的 docker-compose.yml 中目前没有 node_exporter。它是监控主机物理指标（CPU、内存、磁盘、网络等）的基础组件，并且它有一个强大的“Textfile
+      Collector”功能，可以读取指定目录下的 .prom 文件，将其中的指标暴露出来。
+   2. 编写一个采集脚本: 在Debian主机上创建一个脚本（例如Shell或Python脚本），该脚本：
+       * 找到您关心的目标进程的PID。
+       * 遍历该PID下的 /proc/<PID>/task/ 目录，每一个子目录都代表一个线程。
+       * 从每个线程的 /proc/<PID>/task/<TID>/stat 文件中读取CPU使用时间等信息。
+       * 将采集到的数据格式化为Prometheus的指标格式。
+       * 将这些指标写入 node_exporter 的 textfile collector 目录中。
+   3. 配置Prometheus: 修改 prometheus.yml 文件，添加一个抓取 node_exporter 指标的任务。
+   4. 配置Cron任务: 设置一个定时任务（cron job），定期执行您的采集脚本，使指标持续更新。
+   5. 在Grafana中可视化: 创建新的仪表盘，使用新的线程指标进行展示。
+   
+   
+---------------------------
+
+
+
+
+
+
+
+ 采用 Textfile Collector 的核心目的是为了 扩展 Prometheus 的监控能力，让它能监控到那些 默认不支持 的、需要我们 自定义 的指标。
+
+  在您这个场景里，process-exporter 监控不到进程内的线程，也没有一个现成的 "thread-exporter" 可以直接用。所以，我们必须自己动手去采集线程数据。
+
+  Textfile Collector 就是我们“自己动手”和 Prometheus 监控体系之间的 桥梁。
+
+  它的工作流程是这样的：
+
+   1. 我们编写一个脚本：这个脚本就像一个微型探测器，专门去 /proc/<PID>/task/ 目录下把每个线程的性能数据（比如CPU使用情况）挖出来。
+
+   2. 脚本输出一个文本文件：脚本把挖出来的数据，按照 Prometheus 要求的简单文本格式（例如 thread_cpu_seconds_total{pid="123",tid="124"} 567.89）整理好，然后保存成一个 .prom 文件。
+
+   3. `node_exporter` 读取文件：我们配置的 node_exporter 会时刻盯着一个特定目录。一旦发现里面有新的 .prom 文件，它就会自动读取里面的内容。
+
+   4. 统一暴露指标：node_exporter 会把这个文件里的自定义指标，和它自己采集到的标准主机指标（如总CPU、总内存）合并在一起，通过它自己的 /metrics 接口统一暴露给 Prometheus。
+
+  所以，它的目的可以总结为：
+
+   * 解决“没有现成Exporter”的难题：为任意自定义的监控需求提供了一个标准的接入点。
+   * 简化架构：我们不需要为了这一点线程数据就去开发和维护一个完整的、独立的 exporter 服务。只需要一个简单的脚本和一个文本文件，就能把数据喂给现有的监控系统，非常轻量和高效。
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+(host)root@ievd-70770098:~/install_scripts/monitoring# pgrep -f "/spidr/dist/orchestrator-process/index"
+1172974
+1172975
+1172977
+1172979
+1172989
+1173008
+1173016
+1173017
+1173032
+(host)root@ievd-70770098:~/install_scripts/monitoring# ps -ef|grep spidr
+root     1172891 1172873  0 03:01 ?        00:00:00 sh ./packages/spidr/scripts/run_once_onstart.sh
+root     1172939 1172891  0 03:01 ?        00:00:00 node /usr/local/bin/bytenode ./packages/spidr/dist/main.jsc
+root     1172946 1172939  0 03:01 ?        00:00:01 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js ./packages/spidr/dist/main.jsc
+root     1172974 1172946  0 03:01 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root     1172975 1172946  0 03:01 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root     1172977 1172946  0 03:01 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root     1172979 1172946  0 03:01 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root     1172989 1172946  0 03:01 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root     1173008 1172946  0 03:01 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root     1173016 1172946  0 03:01 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root     1173017 1172946  0 03:01 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root     1173032 1172946  0 03:01 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root     1577329 1473581  0 06:08 ?        00:00:00 grep spidr

@@ -1,0 +1,12 @@
+容器内的文件拷贝到宿主机
+docker cp 6f614418e897:/root/monitoring/tar /root/install_scripts/monitoring/tar
+
+docker cp 6f614418e897:/root/monitoring/docker-compose.yml /root/install_scripts/monitoring/docker-compose.yml
+docker cp 6f614418e897:/root/monitoring/process-exporter-config.yml /root/install_scripts/monitoring/process-exporter-config.yml
+docker cp 6f614418e897:/root/monitoring/prometheus.yml /root/install_scripts/monitoring/prometheus/prometheus.yml
+
+docker cp 6f614418e897:/root/monitoring/get_thread_stats.sh /root/install_scripts/monitoring/get_thread_stats.sh
+
+
+
+docker cp /root/install_scripts/monitoring/textfile_collector/thread_stats.prom 6f614418e897:/root/monitoring/thread_stats.prom

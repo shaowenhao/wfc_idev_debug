@@ -1,0 +1,15 @@
+读不到文件的权限问题
+chmod 644 textfile_collector/thread_stats.prom
+
+设置cron
+0,10,20,30,40,50 * * * * /path/to/your/script/get_thread_stats.sh >> /var/log/get_thread_stats.log 2>&1
+
+
+apt-get update| apt-get install -y  bc nano cron 
+
+apt-get install -y  cron  
+装corn 需要nano
+crontab -e
+
+
+0,10,20,30,40,50 * * * * /root/install_scripts/monitoring/get_thread_stats.sh >> /var/log/get_thread_stats.log 2>&1

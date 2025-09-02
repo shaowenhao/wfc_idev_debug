@@ -1,0 +1,107 @@
+  第 3 步：重启服务并验证
+
+  现在，您需要应用这些更改。
+
+   1. 重启 `process-exporter`
+
+      在您的 Debian 主机上，进入包含 docker-compose.yml 的目录，然后执行以下命令。这只会重启发生了变化的 process-exporter 服务：
+
+   1     docker-compose up -d --no-deps process-exporter
+       * --no-deps: 表示不重启 process-exporter 所依赖的服务。
+
+   2. 在 Prometheus 中验证
+
+       * 等待大约 30 秒让 Prometheus 重新抓取指标。
+       * 打开 Prometheus UI (http://<your-debian-ip>:9090)。
+       * 在查询输入框中，输入 namedprocess_namegroup_cpu_seconds_total 并执行。
+       * 您现在应该能看到类似下面这样的指标，其中 groupname 标签的值就是我们在配置文件中定义的名称：
+           * namedprocess_namegroup_cpu_seconds_total{groupname="sh-spidr-starter"}
+           * namedprocess_namegroup_cpu_seconds_total{groupname="node-spidr-main"}
+           * namedprocess_namegroup_cpu_seconds_total{groupname="node-spidr-orchestrator"}
+
+  如果能看到这些指标，就说明您已成功配置了对 spidr 容器内特定进程的监控！接下来，您就可以在 Grafana 中使用这些新指标来创建图表了。
+  
+  -----
+  
+namedprocess_namegroup_cpu_seconds_total
+  
+  
+  
+namedprocess_namegroup_cpu_seconds_total{groupname="node-spidr-main", instance="process-exporter:9256", job="process-exporter", mode="system"}
+0
+namedprocess_namegroup_cpu_seconds_total{groupname="node-spidr-main", instance="process-exporter:9256", job="process-exporter", mode="user"}
+0
+namedprocess_namegroup_cpu_seconds_total{groupname="node-spidr-orchestrator", instance="process-exporter:9256", job="process-exporter", mode="system"}
+0
+namedprocess_namegroup_cpu_seconds_total{groupname="node-spidr-orchestrator", instance="process-exporter:9256", job="process-exporter", mode="user"}
+0
+namedprocess_namegroup_cpu_seconds_total{groupname="sh-spidr-starter", instance="process-exporter:9256", job="process-exporter", mode="system"}
+0
+namedprocess_namegroup_cpu_seconds_total{groupname="sh-spidr-starter", instance="process-exporter:9256", job="process-exporter", mode="user"}
+
+
+------------------------------------------------------
+
+
+-----
+仪表盘缺少插件
+docker exec -it grafana bash
+grafana-cli plugins install marcusolsson-treemap-panel
+exit
+docker restart grafana
+
+-----
+
+
+
+
+
+
+
+(host)root@ievd-70770098:~/install_scripts/monitoring# ps -ef | grep -E "site-scope|spidr" | grep -v grep
+root      993483  993364  0 Jul25 ?        00:00:00 node /usr/local/bin/bytenode ./packages/spidr/dist/main.jsc
+root      993689  993483  0 Jul25 ?        00:00:03 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js ./packages/spidr/dist/main.jsc
+root      994708  994642  0 Jul25 ?        00:00:00 sh -c cd packages/wmb && npx prisma migrate deploy && bytenode dist/main.jsc
+root      994948  994892  0 Jul25 ?        00:00:00 sh -c cd packages/site-scope/server && bytenode dist/main.jsc
+root      995357  994948  0 Jul25 ?        00:00:00 node /usr/local/bin/bytenode dist/main.jsc
+root      995401  995357  0 Jul25 ?        00:00:13 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js dist/main.jsc
+root      995415  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995423  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995432  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995450  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995474  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995722  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995745  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995849  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995873  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+root      995897  993689  0 Jul25 ?        00:00:00 /usr/local/bin/node -r /usr/local/lib/node_modules/bytenode/lib/index.js /usr/src/app/packages/spidr/dist/orchestrator-process/index
+
+
+
+
+
+
+问个问题 今天说的site-scope进程下面会起很多子线程的场景 有这样的工作流可以在https://221.223.35.198:30129/spidr/ 环境上跑起来看下是什么样子吗？
+
+
+
+
+
+
+
+
+
+
+
+(host)root@ievd-70770098:~/install_scripts/monitoring# ps -ef| grep site-scope
+root      994948  994892  0 Jul25 ?        00:00:00 sh -c cd packages/site-scope/server && bytenode dist/main.jsc
+root     2598917  995401  5 03:08 ?        00:00:00 python3 -u /usr/src/app/packages/site-scope/server/functionblocks/System.Delay/main.py {"duration":"1","_system":"{\"redis\":{\"host\":\"127.0.0.1\",\"port\":6379},\"mainWorkflowInstanceId\":\"serverflow-01234567\",\"workflowInstanceId\":\"serverflow-01234567\",\"workflowId\":\"serverflow-01234567\"}","_inputList":"[\"duration\"]","_outputList":"[]"}
+root     2598919 1000489  0 03:08 ?        00:00:00 grep site-scope
+
+
+
+
+
+
+
+ docker restart process-exporter

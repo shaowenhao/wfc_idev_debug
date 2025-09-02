@@ -1,0 +1,37 @@
+-----------------------------
+129
+需要先连到物理机，这是连接方法: 
+下载RustDesk最新客户端
+https://github.com/rustdesk/rustdesk/releases/tag/1.4.0
+配置ID Server和Relay Server为
+cn-north-1.satellite.digitsphere.siemens.cloud
+配置Key为
+8eUtdi3ENfIpGFJfg+Epc8Cg+F3aAOG3owcXWZkWH7Y=
+远程桌面ID：309824748
+长期密码：DF5rf4@L 
+需要关闭Zscale 的Private Access和Internet Security
+------------------
+
+配置ID Server和Relay Server为
+cn-north-1.satellite.digitsphere.siemens.cloud
+配置Key为
+8eUtdi3ENfIpGFJfg+Epc8Cg+F3aAOG3owcXWZkWH7Y=
+远程桌面ID：21612215
+长期密码：!@345QWert
+ 
+Windows登录：Administrator/!@345QWert
+
+
+我在上面装了几台不同配置的IEvD可以用来测试，IP地址和性能配置如下：
+https://221.223.35.198:31133 192.168.213.133  4cpu 4g 
+https://221.223.35.198:31132 192.168.213.132  8cpu 16g 
+https://221.223.35.198:31129 192.168.213.129  4cpu 16g    https://221.223.35.198:30129/ 同配置
+https://221.223.35.198:31130 192.168.213.130  8cpu 16g
+https://221.223.35.198:31131 192.168.213.131  16cpu 32g
+
+---
+
+账号密码： teamsix@siemens.com   Siemens@1
+
+(host)root@ievd-70770098:/# docker-compose --version
+Docker Compose version v2.24.6

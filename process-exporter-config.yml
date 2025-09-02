@@ -1,0 +1,38 @@
+process_names:
+  # --- SPIDR Processes ---
+  - name: "{{.Comm}}-spidr-starter"
+    comm:
+      - "sh"
+    cmdline:
+      - "./packages/spidr/scripts/run_once_onstart.sh"
+
+  - name: "{{.ExeBase}}-spidr-main"
+    comm:
+      - "node"
+    cmdline:
+      - "./packages/spidr/dist/main.jsc"
+
+  - name: "{{.ExeBase}}-spidr-orchestrator"
+    comm:
+      - "node"
+    cmdline:
+      - "/spidr/dist/orchestrator-process/index"
+
+  - name: "{{.Comm}}-spidr-python-executor"
+    comm:
+      - "python3"
+    cmdline:
+      - "/usr/src/app/packages/executor/python-executor/src/main.py"
+
+  - name: "{{.ExeBase}}-spidr-project-process"
+    comm:
+      - "node"
+    cmdline:
+      - "/usr/src/app/packages/spidr/dist/project-process/project-process"
+
+  # --- Site-Scope Process ---
+  - name: "{{.Comm}}-site-scope-main"
+    comm:
+      - "sh"
+    cmdline:
+      - "packages/site-scope/server"

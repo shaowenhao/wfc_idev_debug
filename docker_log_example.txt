@@ -1,0 +1,169 @@
+2025-08-11 14:43:20.579 info: Workflow.1 ^^^^^^^^^^^^Workflow Starts^^^^^^^^^^^^
+2025-08-11 14:43:20.580 info: Workflow.1 Workflow is deployed, wait to start.
+2025-08-11 14:43:20.583 debug: Workflow.1 [initResourceSequence]: Start
+2025-08-11 14:43:20.583 debug: Workflow.1 [mainSequence]: Start
+2025-08-11 14:43:20.584 info: Workflow.1 [Placeholder]: Start
+2025-08-11 14:43:20.585 info: Workflow.1 [Placeholder]: Placeholder.input.duration(stringified): 10
+2025-08-11 14:43:20.613 debug: Workflow.1 [Placeholder]: result.state: Idle
+2025-08-11 14:43:20.614 debug: Workflow.1 [Placeholder]: result.state: Running
+2025-08-11 14:43:20.614 debug: Workflow.1 [Placeholder]: Idle start: 2025-08-11 14:43:20
+2025-08-11 14:43:30.614 debug: Workflow.1 [Placeholder]: Idle 10s
+2025-08-11 14:43:30.614 debug: Workflow.1 [Placeholder]: Idle end:   2025-08-11 14:43:30
+2025-08-11 14:43:30.615 info: Workflow.1 [Placeholder]: status(stringified): "Good"
+2025-08-11 14:43:30.669 info: Workflow.1 [Placeholder]: Success
+2025-08-11 14:43:30.669 debug: Workflow.1 [resetResourceSequence]: Start
+2025-08-11 14:43:30.670 info: Workflow.1 ------Device Reseted------
+2025-08-11 14:43:30.670 info: Workflow.1 ------Workflow Stopped
+
+
+
+
+
+
+
+
+
+
+------------------------------
+
+
+
+
+
+
+
+2025-08-19 14:38:24.226 info: [Workflow.1] ^^^^ Workflow deployed. Waiting to start. ^^^^
+workflow add break point
+[ioredis] Unhandled error event: Error: connect ETIMEDOUT
+    at Socket.<anonymous> (/usr/src/app/node_modules/.pnpm/ioredis@5.4.1/node_modules/ioredis/built/Redis.js:170:41)
+    at Object.onceWrapper (node:events:633:28)
+    at Socket.emit (node:events:519:28)
+    at Socket._onTimeout (node:net:589:8)
+    at listOnTimeout (node:internal/timers:573:17)
+    at process.processTimers (node:internal/timers:514:7)
+Request IP: ::ffff:172.17.1.2
+Request URL: /workflow/debugRun
+Request Body: {"workflowInstanceId":"teamsix@siemens.com.cmei49iqe0027fiwfqb51ew7a.workflow1"}
+2025-08-19 14:38:33.869 debug: [Workflow.1] [initResourceSequence]: Start
+2025-08-19 14:38:33.870 debug: [Workflow.1] [mainSequence]: Start
+2025-08-19 14:38:33.870 info: [Workflow.1] [Placeholder]: Start
+2025-08-19 14:38:33.871 info: [Workflow.1] [Placeholder.input.duration]: 3
+2025-08-19 14:38:33.902 debug: [Workflow.1] [Placeholder]: result.state: Idle
+2025-08-19 14:38:33.902 debug: [Workflow.1] [Placeholder]: result.state: Running
+2025-08-19 14:38:33.902 debug: [Workflow.1] [Placeholder]: Idle start: 2025-08-19 14:38:33
+[ioredis] Unhandled error event: Error: connect ETIMEDOUT
+    at Socket.<anonymous> (/usr/src/app/node_modules/.pnpm/ioredis@5.4.1/node_modules/ioredis/built/Redis.js:170:41)
+    at Object.onceWrapper (node:events:633:28)
+    at Socket.emit (node:events:519:28)
+    at Socket._onTimeout (node:net:589:8)
+    at listOnTimeout (node:internal/timers:573:17)
+    at process.processTimers (node:internal/timers:514:7)
+[ioredis] Unhandled error event: Error: connect ETIMEDOUT
+    at Socket.<anonymous> (/usr/src/app/node_modules/.pnpm/ioredis@5.4.1/node_modules/ioredis/built/Redis.js:170:41)
+    at Object.onceWrapper (node:events:633:28)
+    at Socket.emit (node:events:519:28)
+    at Socket._onTimeout (node:net:589:8)
+    at listOnTimeout (node:internal/timers:573:17)
+    at process.processTimers (node:internal/timers:514:7)
+2025-08-19 14:38:36.905 debug: [Workflow.1] [Placeholder]: Idle 3s
+2025-08-19 14:38:36.906 debug: [Workflow.1] [Placeholder]: Idle end:   2025-08-19 14:38:36
+2025-08-19 14:38:36.907 info: [Workflow.1] [Placeholder]: status(stringified): "Good"
+2025-08-19 14:38:36.907 info: [Workflow.1] [Placeholder.output.status]: "Good"
+2025-08-19 14:38:36.948 info: [Workflow.1] [Placeholder]: Success
+2025-08-19 14:38:36.948 debug: [Workflow.1] [resetResourceSequence]: Start
+2025-08-19 14:38:36.949 info: [Workflow.1] ---- Workflow Stopped ----
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  “从下往上分析，先找到最新的 Stopped，再基于它的位置回头去找对应的
+  Starts”，这正是处理这类持续增长日志文件的最佳实践。它能保证您每次计算的都是一个完整且配对的流程，避免了新流程已启动但尚未结束时数据错乱的问题。
+
+  我将根据您提供的 docker_log_example.txt 日志格式，以及您这个优秀的逻辑，来为您更新 analyze_log_duration.sh 脚本。
+
+  详细步骤和脚本设计
+
+  我们的新脚本将严格按照您的逻辑执行以下步骤：
+
+   1. 反向读取日志: 为了高效地实现“从下往上”的查找，脚本会使用 tac 命令（cat 的反写），它能将文件内容从最后一行开始逐行输出。
+   2. 定位最新的 "Stopped": 在反向的日志流中，脚本遇到的第一个 ------Workflow Stopped 就是原始日志中最新的一个。脚本会记录下它的时间戳。
+   3. 继续向上查找 "Starts": 找到 "Stopped" 后，脚本会继续在反向日志流中向上查找，它遇到的第一个 ^^^^^^^^^^^^Workflow Starts^^^^^^^^^^^^ 就是与那个 "Stopped"
+      配对的开始事件。脚本会记录下它的时间戳。
+   4. 计算与输出: 一旦两个时间戳都找到了，脚本就会停止查找，然后计算差值，并生成 .prom 指标文件。这种方法比先查找所有匹配项再处理要高效得多。
+
+
+✦ 脚本已经更新完毕。现在，请按照以下步骤在您的 Debian 系统上部署它。
+
+  在 Debian 系统上的部署步骤
+
+   1. 将 Docker 日志重定向到文件
+      docker logs 命令只是查看当前日志，并不会自动保存。您需要把它重定向到一个文件中，并且让它在后台持续运行。
+       * -f 参数表示持续跟踪新输出的日志（类似 tail -f）。
+       * & 符号让命令在后台运行。
+
+      请在您的 Debian 终端执行以下命令：
+
+   1     # 确保日志文件目录存在，如果需要的话
+   2     # sudo mkdir -p /var/log/
+   3
+   4     # 在后台持续将 spidr 容器的日志写入到 /var/log/spidr.log 文件
+   5     sudo docker logs -f spidr > /var/log/spidr.log &
+      注意: 这个命令只需要执行一次。即使您重启了服务器，只要 Docker 容器 spidr 还在运行，日志就会一直被写入。
+
+   2. 确认脚本配置
+      请检查 analyze_log_duration.sh 脚本头部的配置区，确保 LOG_FILE 的路径和您上一步设置的路径一致。
+
+   1     # analyze_log_duration.sh
+   2     ...
+   3     # spidr docker logs 被重定向到的日志文件路径。
+   4     LOG_FILE="/var/log/spidr.log"
+   5     ...
+      （我已在脚本中使用了这个路径，所以您无需修改。）
+
+   3. 测试脚本
+      您可以手动执行一次脚本，看看它是否能正常工作。
+
+   1     # 切换到您的项目目录
+   2     # cd /path/to/your/project
+   3
+   4     # 赋予执行权限（如果还没给的话）
+   5     chmod +x analyze_log_duration.sh
+   6
+   7     # 执行脚本
+   8     ./analyze_log_duration.sh
+      如果看到 "成功生成工作流执行时长指标..." 的消息，说明一切正常。您可以查看生成的 .prom 文件来确认结果：
+   1     cat ./textfile_collector/workflow_duration_stats.prom
+
+   4. 设置定时任务
+      最后，确保您的 cron 定时任务包含了这个脚本，让它可以被周期性地自动执行。
+
+   1     # 编辑 crontab
+   2     crontab -e
+   3
+   4     # 确保下面这行在里面（路径请替换为您的真实路径）
+   5     * * * * * /path/to/your/project/analyze_log_duration.sh
+
+  现在，您的整套自定义监控方案已经可以根据真实的 Docker 日志，准确地计算出最新一次完整工作流的运行时长了。

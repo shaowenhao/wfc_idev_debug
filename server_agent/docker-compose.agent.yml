@@ -1,0 +1,68 @@
+# docker-compose.agent.yml
+version: '3.7'
+
+services:
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.47.2
+    container_name: cadvisor
+    restart: unless-stopped
+    privileged: true
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    devices:
+      - /dev/kmsg
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  process-exporter:
+    image: ncabatoff/process-exporter:0.7.10
+    container_name: process-exporter
+    restart: unless-stopped
+    pid: "host"
+    ports:
+      - "9256:9256"
+    volumes:
+      - ./process-exporter-config.yml:/etc/process-exporter/config.yml
+      - /proc:/host/proc:ro
+    command:
+      - '-config.path'
+      - '/etc/process-exporter/config.yml'
+      - '-procfs'
+      - '/host/proc'
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  node_exporter:
+    image: prom/node-exporter:v1.6.1
+    container_name: node_exporter
+    restart: unless-stopped
+    pid: "host"
+    ports:
+      - "9100:9100"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+      - ./textfile_collector:/var/lib/node_exporter/textfile_collector
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
+      - '--collector.filesystem.ignored-mount-points=^/(sys|proc|dev|host|etc)($|/)'
+      - '--collector.textfile.directory=/var/lib/node_exporter/textfile_collector'
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"

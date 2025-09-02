@@ -1,0 +1,76 @@
+根据采集指标写查询
+
+✦ 当然可以。根据你提供的 thread_stats.prom 指标，这里提供一些非常实用的 PromQL 查询语句，你可以直接用在 Grafana 仪表盘中。
+
+  这些查询都以 process_name="node" 为例，你可以根据需要修改或移除 {} 中的标签过滤器。
+
+  ---
+
+  ### 1. CPU 使用率
+
+
+  1.1. 单个进程的总 CPU 使用率 (所有线程之和)
+  `promql
+  # 计算名为 "node" 的每个进程实例（由pid区分）的CPU核心使用数
+  sum(rate(custom_thread_cpu_seconds_total{process_name="node"}[1m])) by (pid, process_name, instance)
+  `
+     图表类型*: Graph
+     单位*: Cores (例如 0.5 表示使用半个核心)
+     图例 (Legend)*: {{pid}}
+
+  #### 1.2. CPU 使用率最高的 Top 5 线程
+  快速定位是哪个线程在消耗 CPU。
+
+  `promql
+  # 显示CPU使用率最高的5个线程
+  topk(5, rate(custom_thread_cpu_seconds_total{process_name="node"}[1m]))
+  `
+     图表类型*: Graph 或 Stat
+     单位*: Cores
+     图例 (Legend)*: TID: {{tid}}, PID: {{pid}}
+
+  ---
+
+  ### 2. 内存使用
+
+
+  进程的物理内存使用 (RSS)
+  `promql
+  # 计算每个 "node" 进程实例的总读取速率
+  sum(rate(custom_thread_read_bytes_total{process_name="node"}[1m])) by (pid, process_name, instance)
+  `
+     图表类型*: Graph
+     单位*: Bytes/sec (SI)
+     图例 (Legend)*: {{pid}}
+
+  #### 3.2. 进程的总磁盘写入速率
+
+  `promql
+  # 计算每个 "node" 进程实例的总写入速率
+  sum(rate(custom_thread_write_bytes_total{process_name="node"}[1m])) by (pid, process_name, instance)
+  `
+     图表类型*: Graph
+     单位*: Bytes/sec (SI)
+     图例 (Legend)*: {{pid}}
+
+
+  3.3. I/O 操作最频繁的 Top 5 线程
+  `promql
+  # 将读写速率相加，找出总I/O最高的5个线程
+  topk(5,
+    rate(custom_thread_read_bytes_total{process_name="node"}[1m])
+  +
+    rate(custom_thread_write_bytes_total{process_name="node"}[1m])
+  )
+  `
+     图表类型*: Graph 或 Stat
+     单位*: Bytes/sec (SI)
+     图例 (Legend)*: TID: {{tid}}, PID: {{pid}}
+
+  ---
+
+  ### 如何在 Grafana 中使用
+
+
+   1. 创建一个新的 Panel。
+  这些查询语句为你提供了一个非常好的起点来构建一个全面的 node 进程性能监控仪表盘。
